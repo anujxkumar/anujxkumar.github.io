@@ -259,3 +259,4 @@ button{font:inherit;cursor:pointer}
 .oo-esp{list-style:none;padding:0;margin:8px 0;text-align:left;display:flex;flex-direction:column;gap:10px;font-size:16px}
 .oo-esp b{margin-left:10px;color:#BFE3C8}
 .oo-term{background:#000;color:#D7D7D7;font-family:"JetBrains Mono",monospace;font-size:13px;padding:18px;border-radius:6px;width:min(720px,100%);line-height:1.7}
+.oo-bad{color:#FFB4A8;margin:0;font-weight:600}
