@@ -245,3 +245,7 @@ button{font:inherit;cursor:pointer}
 .hops li{line-height:1.45}.hops li.ok::marker{color:#15803D}.hops li.bad{color:#8A1C12}.hops li.warn{color:#7A4B00}
 .hops li span{color:#3C4655}.hops li.bad span{color:#8A1C12}
 .k-main h4{margin:18px 0 8px}
+.k-top.hv{background:#2F3B4C}
+.tbl tr.selrow td{background:#E7EEF8}
+.keybox{background:#F3F5F7;border:1px solid #D5DCE3;padding:3px 8px;border-radius:4px;word-break:break-all}
+.row .errbox{flex:1}
