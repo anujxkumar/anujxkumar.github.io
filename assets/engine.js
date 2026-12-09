@@ -218,7 +218,7 @@
       const tasks = this.tasks();
       const tabs = sc.apps.map((a) => {
         const locked = a.unlock != null && S.step < a.unlock;
-        if (locked) return '<span class="tab locked" title="Opens when a step needs it">' + esc(a.name) + ' · not needed yet</span>';
+        if (locked) return '<span class="tab locked" title="Opens when a step needs it">' + esc(a.name) + ' · later</span>';
         return '<button class="tab ' + (S.app === a.id ? 'on' : '') + '" data-act="app" data-arg="' + a.id + '">' + esc(a.name) + '</button>';
       }).join('');
       root.innerHTML =

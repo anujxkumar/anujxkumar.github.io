@@ -46,7 +46,9 @@
         rec('TXT', '@', 'MS=ms40517322', 0, 'oldtxt'), rec('CNAME', 'autodiscover', 'autodiscover.outlook.com', 0, 'autod'),
         rec('CNAME', 'selector1._domainkey', 'selector1-contoso-demo-com._domainkey.' + SRC_ONMS, 0, 'dkim1'),
         rec('CNAME', 'selector2._domainkey', 'selector2-contoso-demo-com._domainkey.' + SRC_ONMS, 0, 'dkim2')
-      ], nextId: 100, edit: null, adding: false },
+      ], ns: ['ns1.dnshost-demo.net', 'ns2.dnshost-demo.net'], nextId: 100, edit: null, adding: false },
+      lk: { q: DOM, type: 'NS', res: null, done: {}, snap: false },
+      whois: { registrar: 'NameShop Registrar (demo)', created: '2014-03-02', expires: '2027-03-02' },
       term: { lines: [{ txt: 'PowerShell 7.4 · ExchangeOnlineManagement module installed', cls: 'dim' }, { txt: 'Type help for the commands this simulation understands.', cls: 'dim' }], connected: false, prefill: '' },
       scripts: {
         connect: 'Connect-ExchangeOnline -UserPrincipalName migadmin@' + TGT_DOM,
@@ -102,8 +104,9 @@
       return { ok: true, status: 'Delivered', detail: 'Delivered to ' + M.user(T(S), to).upn };
     },
     canFull(S) { return mxOK(S); },
+    onMxLookup(S) { if (mxOK(S)) S.flags.mxChecked = true; },
     prefersBundle(S, i) { const u = M.user(SR(S), i.src); return !!(u && u.archive); },
-    fullBlocked: 'Run the final Full pass after the MX record points to the new tenant (step 9), so no new mail is left behind.',
+    fullBlocked: 'Run the final Full pass after the MX record points to the new tenant (step 10), so no new mail is left behind.',
     passResult(S, i, pass) {
       if (!M.user(SR(S), i.src)) return { status: 'Failed', err: 'Source mailbox not found: ' + i.src };
       if (!M.hasMailbox(T(S), i.tgt)) return { status: 'Failed', err: 'Destination mailbox not found or not licensed: ' + i.tgt };
@@ -209,6 +212,26 @@
         '<p><b>What to write down:</b> number of mailboxes, total GB, the biggest mailbox, who has an archive, shared mailboxes, and mailboxes nobody uses any more.</p>',
       tip: 'Export this list on a real project. It becomes the user CSV, the migration CSV and the alias script, so every later step works from one source.',
       auto(S) { S.seen['source:users'] = S.seen['source:reports'] = true; S.answers.q1 = '12'; S.answers.q2 = String(TOTAL_GB); S.answers.q3 = 'Ana Novak'; S.answers.q4 = 'Rosa Kim'; S.ac.tenant = 'source'; S.ac.page = 'reports'; }
+    },
+    {
+      title: 'Where does the domain live? (DNS check)', app: 'lookup',
+      intro: 'Every domain has a public "contacts list" called <b>DNS</b>. It tells the whole internet where to deliver the domain\'s email and where its website is. Before moving anything, find out who keeps that list and write down what\'s on it. No admin access needed: anyone can look this up.',
+      tasks: [
+        { id: 'ns', text: 'Lookup Tool: look up the <b>NS</b> records of contoso-demo.com', done: (S) => !!S.lk.done.NS, hint: { app: 'lookup', h: 'lktype lkgo', text: 'Choose "NS · who hosts the DNS" and press Look up.' } },
+        { id: 'd1', text: 'So where will we make DNS changes?', q: { type: 'choice', options: ['NameShop Registrar', 'dnshost-demo.net', 'Microsoft 365'], check: (v) => v === 'dnshost-demo.net', wrong: 'Changes are made wherever the NS (name server) records point.' }, done: (S) => S.answers.d1 === 'dnshost-demo.net' },
+        { id: 'wh', text: 'Look up <b>WHOIS</b>: who sold the domain, and when does it expire?', done: (S) => !!S.lk.done.WHOIS, hint: { app: 'lookup', h: 'lktype lkgo', text: 'Choose "WHOIS" and press Look up.' } },
+        { id: 'd2', text: 'Will the domain expire during the project?', q: { type: 'choice', options: ['No, it expires in March 2027', 'Yes, renew it first'], check: (v) => v.startsWith('No'), wrong: 'Look at "Expires on" in the WHOIS result. Today is December 2026.' }, done: (S) => String(S.answers.d2 || '').startsWith('No') },
+        { id: 'mx', text: 'Look up <b>MX</b>: where does email go today?', done: (S) => !!S.lk.done.MX, hint: { app: 'lookup', h: 'lktype lkgo' } },
+        { id: 'd3', text: 'Where is Contoso\'s mail delivered today?', q: { type: 'choice', options: ['Straight to Microsoft 365', 'To a spam filter first (mailguard-demo.net)'], check: (v) => v.startsWith('To a spam'), wrong: 'Read the MX values: which company\'s name is in them?' }, done: (S) => String(S.answers.d3 || '').startsWith('To a spam') },
+        { id: 'sn', text: 'Look up <b>All common records</b> and <b>save a snapshot</b> before anything changes', done: (S) => !!S.lk.snap, hint: { app: 'lookup', h: 'lktype lkgo lksnap', text: 'Choose "All common records (snapshot)", Look up, then Save snapshot.' } },
+        { id: 'd4', text: 'Which records will we have to change when the mail moves?', q: { type: 'choice', options: ['MX, SPF (TXT) and DKIM (CNAME)', 'The website A record', 'None of them'], check: (v) => v.startsWith('MX'), wrong: 'Check the "Changes in this project?" column in the snapshot.' }, done: (S) => String(S.answers.d4 || '').startsWith('MX') }
+      ],
+      learn: '<p><b>DNS in one picture:</b> think of your phone\'s contacts. The domain is the contact\'s name; DNS records are the details saved under it: where to send mail (MX), the website address (A), nicknames (CNAME) and notes (TXT).</p>' +
+        '<p><b>Three different companies can be involved:</b></p><ul><li><b>Registrar:</b> where the domain was bought (WHOIS tells you). You renew it there.</li><li><b>DNS host:</b> who keeps the contacts list (NS tells you). You change records there.</li><li><b>Email provider:</b> where the mailboxes live (MX tells you).</li></ul>' +
+        '<p><b>Try it on a real domain:</b> open mxtoolbox.com, type a company\'s domain and choose "MX Lookup" or "DNS Lookup". Or on Windows, open PowerShell and type <span class="mono">Resolve-DnsName microsoft.com -Type MX</span>.</p>' +
+        '<p><b>Ask the customer early</b> for a login to the DNS host. Waiting for it on cutover night is a classic delay.</p>',
+      tip: 'Keep the snapshot in the project folder. It\'s your "before" photo if anything needs putting back.',
+      auto(S) { ['NS', 'WHOIS', 'MX', 'ALL'].forEach((t) => { S.lk.done[t] = true; }); S.lk.snap = true; S.answers.d1 = 'dnshost-demo.net'; S.answers.d2 = 'No, it expires in March 2027'; S.answers.d3 = 'To a spam filter first (mailguard-demo.net)'; S.answers.d4 = 'MX, SPF (TXT) and DKIM (CNAME)'; }
     },
     {
       title: 'Licences in the new tenant', app: 'admin',
@@ -393,7 +416,7 @@
       extra: (S) => '<div class="scripts"><div class="sc"><code>' + esc(S.scripts.mx) + '</code><button class="btn sm" data-act="term.prefill" data-arg="mx">Put in terminal</button></div></div>',
       enter(S) { S.clock = Math.max(S.clock, 7 * 1440 + 510); },
       tasks: [
-        { id: 'mx', text: 'Terminal: check the MX record from outside (<b>Resolve-DnsName</b>)', done: (S) => !!S.flags.mxChecked, hint: { app: 'term', h: 'term' } },
+        { id: 'mx', text: 'Check the MX record from outside: <b>Lookup Tool</b> (MX) or <b>Resolve-DnsName</b> in the Terminal', done: (S) => !!S.flags.mxChecked, hint: { app: 'lookup', h: 'lktype lkgo', text: 'Lookup Tool › MX › Look up. It should now show contoso-demo-com.mail.protection.outlook.com.' } },
         { id: 'tr', text: 'Admin Center (new tenant): <b>Message trace</b> a test to j.lee@contoso-demo.com and see it delivered', done: (S) => (S.traces || []).some((r) => r.ok && r.to === 'j.lee@' + DOM), hint: { app: 'admin', nav: nav('target', 'trace'), h: 'nav-trace trace' } },
         { id: 'k1', check: true, text: 'Users told to sign in as @fabrikam-demo.com and set up Outlook and phone mail again', done: (S) => !!S.checks.k1 },
         { id: 'k2', check: true, text: 'Old tenant licences kept for 30 days as a fallback, then cancelled', done: (S) => !!S.checks.k2 },
@@ -415,7 +438,7 @@
     guide: GUIDE,
     startClock: 480,
     summary: '12 mailboxes and about 104 GB moved from Contoso to Fabrikam, the contoso-demo.com domain moved with them, mail flows straight to the new tenant with SPF and DKIM in place, and the old addresses still work.',
-    apps: [{ id: 'admin', name: 'Admin Center' }, { id: 'mig', name: 'Migration Console' }, { id: 'dns', name: 'DNS Manager' }, { id: 'term', name: 'Terminal', unlock: 9 }],
+    apps: [{ id: 'admin', name: 'Admin Center' }, { id: 'mig', name: 'Migration Console' }, { id: 'dns', name: 'DNS Manager' }, { id: 'lookup', name: 'Lookup Tool' }, { id: 'term', name: 'Terminal', unlock: 10 }],
     init,
     steps,
     faultStats(S) {

@@ -21,7 +21,7 @@
         '<label class="fl inl">Name<input class="in sm2" name="name" value="@" data-h="dnsname"></label><label class="fl inl">Priority (MX)<input class="in sm" name="prio" value="0" type="number"></label>' +
         '<label class="fl inl grow">Value<input class="in mono" name="value" data-h="dnsaddval"></label><label class="fl inl">TTL<input class="in sm" name="ttl" value="3600" type="number"></label>' +
         '<button class="btn pri" data-act="dns.add" data-h="dnsaddsave">Add record</button><button class="btn" data-act="dns.cancel">Cancel</button></form>' : '';
-      return '<div class="k-top dns"><span class="kt">DNS Manager <span class="kmod">like your DNS host\'s records page</span></span><span class="kmut">registrar-demo.net</span><span class="ku">Zone: ' + esc(S.mainDomain) + '</span></div>' +
+      return '<div class="k-top dns"><span class="kt">DNS Manager <span class="kmod">like your DNS host\'s records page</span></span><span class="kmut">DNS host: dnshost-demo.net</span><span class="ku">Zone: ' + esc(S.mainDomain) + '</span></div>' +
         '<div class="k-body"><section class="k-main wide"><div class="crumb">Domains › ' + esc(S.mainDomain) + ' › DNS records</div><h3 class="ph">DNS records</h3>' +
         '<div class="real"><b>In the real world:</b> wherever the domain\'s DNS is hosted: the registrar (GoDaddy, Namecheap…) or a DNS service (Cloudflare, Azure DNS). Not sure where? Run <span class="mono">Resolve-DnsName ' + esc(S.mainDomain) + ' -Type NS</span>.</div>' +
         '<div class="tb"><button class="btn tool" data-act="dns.new" data-h="dnsadd">+ Add record</button></div>' + add +
@@ -81,3 +81,85 @@
     }
   };
 })();
+
+/* Lookup Tool kit: an online DNS / WHOIS lookup, explained in plain words. */
+(function () {
+  'use strict';
+  const TYPES = [['NS', 'NS · who hosts the DNS'], ['MX', 'MX · where email goes'], ['TXT', 'TXT · SPF and ownership notes'], ['CNAME', 'CNAME · nicknames (Outlook, DKIM)'], ['A', 'A · the website address'], ['WHOIS', 'WHOIS · who sold the domain, expiry date'], ['ALL', 'All common records (snapshot)']];
+  const PLAIN = {
+    NS: 'Name servers are the company that keeps this domain\'s "contacts list" (its DNS records). Every DNS change has to be made <b>there</b>, so this tells you where to log in. In this simulation that\'s the <b>DNS Manager</b> tab.',
+    MX: 'MX means "mail exchanger": the address the internet\'s post office uses to deliver this domain\'s email. The lowest number is tried first. Changing MX is the moment new mail starts arriving somewhere else.',
+    TXT: 'TXT records are notes stuck to the domain. One starting with <b>v=spf1</b> lists who may send email as this domain (it helps stop fakes). One starting with <b>MS=</b> proves to Microsoft that you own the domain.',
+    CNAME: 'A CNAME is a nickname that points to another name. <b>autodiscover</b> helps Outlook find the mailbox by itself. <b>selector1/selector2._domainkey</b> are DKIM: a digital signature that proves email really came from you.',
+    A: 'An A record is the website\'s street address (an IP address). A mailbox migration doesn\'t touch it. Leave it alone, or the website goes offline.',
+    WHOIS: 'WHOIS shows who sold the domain (the <b>registrar</b>) and when it <b>expires</b>. The registrar can be a different company from the DNS host. If the domain expires mid-project, email and the website both stop, so always check the date.'
+  };
+  function change(x) {
+    if (x.type === 'MX') return 'Yes: will point to Microsoft';
+    if (x.type === 'TXT' && /^v=spf1/i.test(x.value)) return 'Yes: remove the old filter';
+    if (x.type === 'TXT' && /^MS=/i.test(x.value)) return 'Yes: old tenant\'s proof, delete later';
+    if (x.type === 'CNAME' && /_domainkey/.test(x.name)) return 'Yes: new tenant\'s DKIM values';
+    return 'No';
+  }
+
+  function lookup(S, type, name) {
+    name = (name || '').trim().toLowerCase().replace(/\.$/, '');
+    const dom = S.mainDomain;
+    if (type === 'WHOIS') {
+      if (name !== dom) return { err: 'This simulation only knows ' + dom + '.' };
+      return { whois: S.whois };
+    }
+    if (type === 'NS') return name === dom ? { rows: S.dns.ns.map((n) => ({ type: 'NS', name: dom, value: n })) } : { err: 'No NS records found for ' + name + ' in this simulation.' };
+    const host = name === dom ? '@' : name.endsWith('.' + dom) ? name.slice(0, -(dom.length + 1)) : null;
+    if (host === null) return { err: 'This simulation only knows ' + dom + ' and its sub-names (like autodiscover.' + dom + ').' };
+    const live = S.dns.records.filter((r) => S.clock - r.at >= 5);
+    if (type === 'ALL') return { rows: S.dns.ns.map((n) => ({ type: 'NS', name: dom, value: n })).concat(live.map((r) => ({ type: r.type, name: r.name === '@' ? dom : r.name + '.' + dom, value: r.value, prio: r.prio, ttl: r.ttl }))), all: true };
+    const rows = live.filter((r) => r.type === type && r.name === host).map((r) => ({ type: r.type, name: name, value: r.value, prio: r.prio, ttl: r.ttl }));
+    if (!rows.length) return { err: 'No ' + type + ' record found for ' + name + '.' + (type === 'CNAME' && host === '@' ? ' CNAMEs live on sub-names: try autodiscover.' + dom + ' or selector1._domainkey.' + dom + '.' : '') };
+    return { rows };
+  }
+
+  E.kits.lookup = {
+    render(S) {
+      const k = S.lk;
+      let res = '';
+      if (k.res) {
+        const r = k.res;
+        if (r.err) res = '<div class="errbox">' + esc(r.err) + '</div>';
+        else if (r.whois) {
+          const w = r.whois;
+          res = '<table class="tbl small"><tbody><tr><th>Domain</th><td>' + esc(S.mainDomain) + '</td></tr><tr><th>Registrar (where it was bought)</th><td>' + esc(w.registrar) + '</td></tr><tr><th>Registered on</th><td>' + esc(w.created) + '</td></tr><tr><th>Expires on</th><td><b>' + esc(w.expires) + '</b></td></tr><tr><th>Name servers (DNS host)</th><td class="mono">' + esc(S.dns.ns.join(', ')) + '</td></tr></tbody></table>';
+        } else {
+          res = '<table class="tbl small"><thead><tr><th>Type</th><th>Name</th>' + (r.rows.some((x) => x.type === 'MX') ? '<th>Priority</th>' : '') + '<th>Value</th>' + (r.all ? '<th>Changes in this project?</th>' : '') + '</tr></thead><tbody>' +
+            r.rows.map((x) => '<tr><td>' + esc(x.type) + '</td><td class="mono">' + esc(x.name) + '</td>' + (r.rows.some((y) => y.type === 'MX') ? '<td>' + (x.type === 'MX' ? esc(x.prio) : '') + '</td>' : '') + '<td class="mono wrapv">' + esc(x.value) + '</td>' + (r.all ? '<td>' + (change(x) === 'No' ? '<span class="muted">No</span>' : '<b>' + esc(change(x)) + '</b>') + '</td>' : '') + '</tr>').join('') + '</tbody></table>' +
+            (r.all ? '<div class="row"><button class="btn pri" data-act="lk.snap" data-h="lksnap">Save snapshot (dns-before.csv)</button>' + (k.snap ? '<span class="pill ok">Saved: you can always compare against it, or undo a mistake</span>' : '') + '</div>' : '');
+        }
+        if (!r.err && k.res.type !== 'ALL') res += '<div class="plain"><b>In plain words:</b> ' + PLAIN[k.res.type] + '</div>';
+        if (!r.err && k.res.type === 'ALL') res += '<div class="plain"><b>Why save a snapshot?</b> Before you change anything, write down what was there. If something breaks, you can put the old value back in a minute.</div>';
+      }
+      return '<div class="k-top lk"><span class="kt">Lookup Tool <span class="kmod">like MXToolbox, whatsmydns.net or nslookup</span></span><span class="ku">Asks the public internet, like any outsider would</span></div>' +
+        '<div class="k-body"><section class="k-main wide"><h3 class="ph">DNS and WHOIS lookup</h3>' +
+        '<div class="real"><b>In the real world:</b> free websites such as MXToolbox (mxtoolbox.com), whatsmydns.net or Google Admin Toolbox Dig, and lookup.icann.org for WHOIS. On a Windows PC: <span class="mono">nslookup -type=mx contoso.com</span> or <span class="mono">Resolve-DnsName contoso.com -Type MX</span>.</div>' +
+        '<form class="box row wrap"><label class="fl inl grow">Domain or name<input class="in mono" name="q" value="' + esc(k.q) + '" data-h="lkq"></label>' +
+        '<label class="fl inl">What to look up<select class="in" name="t" data-h="lktype">' + TYPES.map(([v, l]) => '<option value="' + v + '" ' + (v === k.type ? 'selected' : '') + '>' + esc(l) + '</option>').join('') + '</select></label>' +
+        '<button class="btn pri" data-act="lk.go" data-h="lkgo">Look up</button></form>' +
+        (k.res ? '<h4 class="rh">Result: ' + esc(k.res.type === 'ALL' ? 'all common records' : k.res.type) + ' for ' + esc(k.res.q) + '</h4>' + res : '<p class="note">Pick what to look up and press Look up. Start with <b>NS</b>: it tells you who hosts the DNS.</p>') +
+        '</section></div>';
+    },
+    actions: {
+      go(S, a, fd) {
+        const t = fd.t || 'NS', q = (fd.q || '').trim();
+        S.lk.q = q; S.lk.type = t;
+        const r = lookup(S, t, q);
+        r.type = t; r.q = q;
+        S.lk.res = r;
+        if (!r.err) {
+          S.lk.done[t] = true;
+          if (t === 'MX' && q.toLowerCase() === S.mainDomain && S.onMxLookup) S.onMxLookup(S);
+        }
+      },
+      snap(S, a, fd, E) { S.lk.snap = true; E.toast('dns-before.csv saved (simulated).'); }
+    }
+  };
+})();
+E.kits.lk = E.kits.lookup;

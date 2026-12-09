@@ -234,3 +234,7 @@ button{font:inherit;cursor:pointer}
 .lbody{color:var(--mut);line-height:1.55;margin-top:8px}
 .lbody b{color:var(--text)}.lbody ul{margin:6px 0;padding-left:18px}.lbody li{margin:4px 0}.lbody p{margin:6px 0}
 .lbody .mono{font-size:12px;color:#C5CEDC}
+.k-top.lk{background:#0F4C5C}
+.plain{background:#EEF8F1;border:1px solid #C6E6D0;color:#173D25;border-radius:8px;padding:12px 14px;font-size:14px;line-height:1.6;margin-top:12px}
+.rh{margin:18px 0 8px;font-size:15px}
+@media (max-width:1600px){.simtitle{display:none}}
