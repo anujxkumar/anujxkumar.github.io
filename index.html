@@ -8,14 +8,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css?v=5">
+<link rel="stylesheet" href="assets/site.css?v=6">
 <style>.gh{margin:30px 0 0;font-size:18px;color:var(--text)}</style>
 </head>
 <body>
 <header class="top"><div class="wrap">
 <a class="logo" href="index.html"><span>AK</span>Anuj Kumar</a>
 <nav class="links" aria-label="Main">
-<a href="#sims">Simulations</a><a href="#how">How it works</a><a href="#guides">Guidebooks</a><a href="#about">About</a>
+<a href="#sims">Simulations</a><a href="#challenges">Challenges</a><a href="#how">How it works</a><a href="#guides">Guidebooks</a><a href="#about">About</a>
 <a class="cta" href="https://github.com/anujxkumar">GitHub</a>
 </nav>
 </div></header>
@@ -78,12 +78,22 @@
 <p>Import hardware hashes, build a dynamic group, an Autopilot profile and the setup progress screen, add apps and BitLocker, then unbox a laptop as the user.</p>
 <a class="go" href="autopilot.html">Start simulation →</a>
 </article>
-<article class="scard">
-<div class="meta"><span>Azure</span><span>Planned</span></div>
-<h3>Azure Virtual Desktop rebuild</h3>
-<p>New Windows 11 host pool, FSLogix profiles, OneDrive folder backup and user testing.</p>
-<span class="soon">Planned</span>
+<article class="scard live">
+<div class="meta"><span>Azure · beginner friendly</span><span>~30 min · 9 steps</span></div>
+<h3>Azure Virtual Desktop: Windows 11 rebuild</h3>
+<p>Profile storage and permissions, a golden image, a Windows 11 multi-session host pool, FSLogix, workspace and scaling plan, a real user test, then drain the old pool.</p>
+<a class="go" href="avd.html">Start simulation →</a>
 </article>
+</div>
+</section>
+
+<section id="challenges" class="wrap sec">
+<h2>Troubleshooting challenges</h2>
+<p class="sub">Short, 5–10 minute tickets. Something is broken: find it, fix it, prove it.</p>
+<div class="grid">
+<article class="scard live"><div class="meta"><span>Microsoft 365 · DNS</span><span>~5 min</span></div><h3>Email stopped after a DNS change</h3><p>Customers' emails bounce and outgoing mail lands in spam. Read the DNS from outside, spot what changed, fix it and test.</p><a class="go" href="challenge-mail.html">Start challenge →</a></article>
+<article class="scard live"><div class="meta"><span>Azure · network</span><span>~10 min</span></div><h3>The app can't reach the file server</h3><p>Yesterday's firewall change broke access to the office. Follow the path hop by hop: effective routes, firewall rules, VPN.</p><a class="go" href="challenge-network.html">Start challenge →</a></article>
+<article class="scard live"><div class="meta"><span>Endpoint · Intune</span><span>~5 min</span></div><h3>Laptops skip the company setup</h3><p>New laptops show plain Windows setup. Follow device → profile → group to find the broken link.</p><a class="go" href="challenge-autopilot.html">Start challenge →</a></article>
 </div>
 </section>
 

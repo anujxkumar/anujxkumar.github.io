@@ -2,10 +2,16 @@
 
 Interactive simulations of real IT projects, built from the guidebooks at [github.com/anujxkumar](https://github.com/anujxkumar).
 
-- `index.html` – home page
-- `sim.html` – the simulator (tenant-to-tenant mailbox migration)
-- `assets/engine.js` – step, task, clock and break-it engine
-- `assets/kit-*.js` – generic portal screens (Admin Center, Migration Console, DNS Manager, Terminal)
-- `assets/sc-t2t.js` – the tenant-to-tenant scenario
+**Simulations**
+- `sim.html` – Microsoft 365 tenant-to-tenant mailbox migration
+- `azure.html` – Azure hub-and-spoke network with Azure Firewall and VPN
+- `servers.html` – Hyper-V to Azure with Azure Migrate
+- `firewall.html` – Firewall cutover (SonicWall to Meraki)
+- `autopilot.html` – Windows Autopilot and Intune
+- `avd.html` – Azure Virtual Desktop Windows 11 rebuild with FSLogix
 
-Static site, no build step, no tracking. All companies, people and addresses are fictional. Screens are simplified teaching versions modelled on the Microsoft 365 admin center and BitTitan MigrationWiz; not affiliated with or endorsed by Microsoft or BitTitan.
+**Challenges:** `challenge-mail.html`, `challenge-network.html`, `challenge-autopilot.html`
+
+**Code:** `assets/engine.js` (steps, tasks, hints, clock, break-it mode), `assets/kit-*.js` (generic portal screens), `assets/sc-*.js` (scenarios).
+
+Static site, no build step, no tracking. All companies, people and addresses are fictional. Screens are simplified teaching versions modelled on real products (Microsoft 365 admin center, Azure portal, Intune, BitTitan MigrationWiz, SonicWall, Meraki, Hyper-V); not affiliated with or endorsed by those vendors.
