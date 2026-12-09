@@ -251,3 +251,11 @@ button{font:inherit;cursor:pointer}
 .row .errbox{flex:1}
 .k-top.old{background:#4A4F57}.k-top.mx{background:#2E5E3A}.k-top.bench{background:#3D3A35}
 .btn[disabled]{opacity:.45;cursor:not-allowed}
+.k-top.intune{background:#1F4E79}.k-top.oobe{background:#0B3A5C}
+.oobe-screen{flex:1;min-height:0;background:linear-gradient(180deg,#0C4A78,#0A2F52);color:#fff;display:flex;align-items:center;justify-content:center;padding:30px}
+.oo-c{display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center;max-width:560px}
+.oo-c .in{width:340px}
+.oo-big{font-size:24px;margin:0}.oo-sub{color:#C9DAEA;margin:0}.oo-brand{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:20px;letter-spacing:.08em;color:#FFD27A;margin:0}
+.oo-esp{list-style:none;padding:0;margin:8px 0;text-align:left;display:flex;flex-direction:column;gap:10px;font-size:16px}
+.oo-esp b{margin-left:10px;color:#BFE3C8}
+.oo-term{background:#000;color:#D7D7D7;font-family:"JetBrains Mono",monospace;font-size:13px;padding:18px;border-radius:6px;width:min(720px,100%);line-height:1.7}
