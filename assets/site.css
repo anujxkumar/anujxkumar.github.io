@@ -238,3 +238,10 @@ button{font:inherit;cursor:pointer}
 .plain{background:#EEF8F1;border:1px solid #C6E6D0;color:#173D25;border-radius:8px;padding:12px 14px;font-size:14px;line-height:1.6;margin-top:12px}
 .rh{margin:18px 0 8px;font-size:15px}
 @media (max-width:1600px){.simtitle{display:none}}
+.k-top.az{background:#123A63}.k-top.brief{background:#3D3A35}
+.ksearch{background:rgba(255,255,255,.14);border-radius:6px;padding:6px 14px;color:#C8D6E8;font-size:13px;min-width:260px}
+.doc{max-width:900px}.doc p,.doc li{line-height:1.6}
+.hops{margin:10px 0 0;padding-left:22px;display:flex;flex-direction:column;gap:8px}
+.hops li{line-height:1.45}.hops li.ok::marker{color:#15803D}.hops li.bad{color:#8A1C12}.hops li.warn{color:#7A4B00}
+.hops li span{color:#3C4655}.hops li.bad span{color:#8A1C12}
+.k-main h4{margin:18px 0 8px}
