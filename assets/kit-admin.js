@@ -15,7 +15,7 @@
       const upn = (o.alias + '@' + o.domain).toLowerCase();
       const smtp = [upn];
       if (t && o.domain !== t.onms) smtp.push((o.alias + '@' + t.onms).toLowerCase());
-      return { dn: o.dn, first: o.first || '', last: o.last || '', alias: o.alias.toLowerCase(), upn, type: o.type || 'user', lic: o.lic || [], roles: o.roles || [], size: o.size || 0, items: o.items || 0, smtp };
+      return { dn: o.dn, first: o.first || '', last: o.last || '', alias: o.alias.toLowerCase(), upn, type: o.type || 'user', lic: o.lic || [], roles: o.roles || [], size: o.size || 0, items: o.items || 0, archive: o.archive || 0, lastAct: o.lastAct == null ? null : o.lastAct, smtp };
     },
     renameDomain(t, from, to) {
       t.users.forEach((u) => {
@@ -39,6 +39,19 @@
     ['Exchange', 'trace', 'Message trace']
   ];
 
+  const REAL = {
+    home: 'admin.microsoft.com › Home',
+    users: 'admin.microsoft.com › Users › Active users',
+    shared: 'admin.microsoft.com › Teams & groups › Shared mailboxes',
+    roles: 'admin.microsoft.com › Roles › Role assignments',
+    billing: 'admin.microsoft.com › Billing › Licenses (buy more under Marketplace, or from your reseller)',
+    reports: 'admin.microsoft.com › Reports › Usage › Exchange › Mailbox usage · PowerShell: Get-EXOMailboxStatistics',
+    domains: 'admin.microsoft.com › Settings › Domains',
+    auth: 'security.microsoft.com › Email & collaboration › Policies › Email authentication settings › DKIM',
+    trace: 'admin.exchange.microsoft.com › Mail flow › Message trace'
+  };
+  const real = (p) => REAL[p] ? '<div class="real"><b>In the real product:</b> ' + esc(REAL[p]) + '</div>' : '';
+  const QUOTA = 50;
   const fld = (label, name, val, extra) => '<label class="fl">' + label + '<input class="in" name="' + name + '" value="' + esc(val || '') + '" ' + (extra || '') + '></label>';
   const domSelect = (t, name, sel) => '<select class="in" name="' + name + '" aria-label="Domain">' + M.verifiedDomains(t).map((d) => '<option ' + (d === sel ? 'selected' : '') + '>' + esc(d) + '</option>').join('') + '</select>';
 
@@ -56,7 +69,7 @@
     switch (ac.page) {
       case 'home': {
         const lic = t.lic.bs;
-        return '<h3 class="ph">Home</h3><div class="cards">' +
+        return '<h3 class="ph">Home</h3>' + real('home') + '<div class="cards">' +
           '<div class="card"><div class="cl">Users</div><div class="cv">' + t.users.filter((u) => u.type === 'user').length + '</div><button class="btn link" data-act="ac.page" data-arg="users">Manage users</button></div>' +
           '<div class="card"><div class="cl">' + PRODUCTS.bs + ' licences</div><div class="cv">' + M.assigned(t, 'bs') + ' / ' + lic.total + '</div><button class="btn link" data-act="ac.page" data-arg="billing">Manage licences</button></div>' +
           '<div class="card"><div class="cl">Domains</div><div class="cv">' + t.domains.length + '</div><button class="btn link" data-act="ac.page" data-arg="domains">Manage domains</button></div>' +
@@ -65,13 +78,13 @@
       case 'users': {
         const rows = t.users.filter((u) => u.type === 'user').map((u) =>
           '<tr data-act="ac.open" data-arg="' + esc(u.upn) + '" class="click" data-h="user-' + esc(u.alias) + '"><td>' + esc(u.dn) + '</td><td>' + esc(u.upn) + '</td><td>' + (u.lic.length ? u.lic.map((k) => PRODUCTS[k]).join(', ') : '<span class="muted">Unlicensed</span>') + '</td><td>' + (u.roles.length ? esc(u.roles.join(', ')) : '<span class="muted">User</span>') + '</td></tr>').join('');
-        return '<div class="crumb">Users › Active users</div><h3 class="ph">Active users</h3>' +
+        return '<div class="crumb">Users › Active users</div><h3 class="ph">Active users</h3>' + real('users') +
           '<div class="tb"><button class="btn tool" data-act="ac.panel" data-arg="adduser" data-h="adduser">+ Add a user</button><button class="btn tool" data-act="ac.panel" data-arg="bulk" data-h="bulk">Add multiple users</button><button class="btn tool" data-act="ac.export">Export users</button></div>' +
           '<table class="tbl"><thead><tr><th>Display name</th><th>Username</th><th>Licences</th><th>Roles</th></tr></thead><tbody>' + rows + '</tbody></table>';
       }
       case 'shared': {
         const rows = t.users.filter((u) => u.type === 'shared').map((u) => '<tr><td>' + esc(u.dn) + '</td><td>' + esc(u.upn) + '</td><td>' + esc(u.smtp.filter((s) => s !== u.upn).join(', ') || '—') + '</td></tr>').join('') || '<tr><td colspan="3" class="muted">No shared mailboxes yet.</td></tr>';
-        return '<div class="crumb">Teams & groups › Shared mailboxes</div><h3 class="ph">Shared mailboxes</h3>' +
+        return '<div class="crumb">Teams & groups › Shared mailboxes</div><h3 class="ph">Shared mailboxes</h3>' + real('shared') +
           '<div class="tb"><button class="btn tool" data-act="ac.panel" data-arg="addshared" data-h="addshared">+ Add a shared mailbox</button></div>' +
           '<table class="tbl"><thead><tr><th>Name</th><th>Email</th><th>Other addresses</th></tr></thead><tbody>' + rows + '</tbody></table>' +
           '<p class="note">Shared mailboxes under 50 GB don\'t need a licence.</p>';
@@ -81,27 +94,52 @@
           const who = t.users.filter((u) => u.roles.includes(r));
           return '<tr class="click" data-act="ac.role" data-arg="' + esc(r) + '" data-h="role-' + r.split(' ')[0].toLowerCase() + '"><td>' + esc(r) + '</td><td>' + who.length + '</td><td>' + esc(who.map((u) => u.upn).join(', ') || '—') + '</td></tr>';
         }).join('');
-        return '<div class="crumb">Roles › Role assignments</div><h3 class="ph">Role assignments</h3><table class="tbl"><thead><tr><th>Role</th><th>Assigned</th><th>Users</th></tr></thead><tbody>' + rows + '</tbody></table>';
+        return '<div class="crumb">Roles › Role assignments</div><h3 class="ph">Role assignments</h3>' + real('roles') + '<table class="tbl"><thead><tr><th>Role</th><th>Assigned</th><th>Users</th></tr></thead><tbody>' + rows + '</tbody></table>';
       }
       case 'billing': {
         const k = 'bs', l = t.lic[k];
-        return '<div class="crumb">Billing › Licences</div><h3 class="ph">Licences</h3>' +
+        return '<div class="crumb">Billing › Licences</div><h3 class="ph">Licences</h3>' + real('billing') +
           '<table class="tbl"><thead><tr><th>Product</th><th>Total</th><th>Assigned</th><th>Available</th><th></th></tr></thead><tbody>' +
           '<tr><td>' + PRODUCTS[k] + '</td><td>' + l.total + '</td><td>' + M.assigned(t, k) + '</td><td><b>' + M.avail(t, k) + '</b></td><td><button class="btn tool" data-act="ac.panel" data-arg="buy" data-h="buy">Buy licences</button></td></tr>' +
-          '</tbody></table><p class="note">Every user who needs a mailbox needs a licence that includes Exchange Online.</p>';
+          '</tbody></table>' +
+          '<details class="explain" open><summary>Which licence does a user need?</summary>' +
+          '<p class="note">Every user who needs a mailbox needs a licence that includes Exchange Online. Pick by mailbox size, apps and security needs.</p>' +
+          '<table class="tbl small"><thead><tr><th>Plan</th><th>Office apps</th><th>Mailbox</th><th>Archive</th><th>Good for</th></tr></thead><tbody>' +
+          '<tr><td>Business Basic</td><td>Web and mobile only</td><td>50 GB*</td><td>50 GB</td><td>Mail and Teams, no desktop apps</td></tr>' +
+          '<tr><td><b>Business Standard</b></td><td>Desktop apps</td><td>50 GB*</td><td>50 GB</td><td>Most office staff (Fabrikam\'s standard)</td></tr>' +
+          '<tr><td>Business Premium</td><td>Desktop apps</td><td>50 GB*</td><td>Auto-expanding, up to 1.5 TB</td><td>Adds Intune and Defender for Business</td></tr>' +
+          '<tr><td>Microsoft 365 E3</td><td>Desktop apps</td><td>100 GB</td><td>Auto-expanding, up to 1.5 TB</td><td>Large firms, big mailboxes</td></tr>' +
+          '<tr><td>Exchange Online Plan 1 / Plan 2</td><td>None (mail only)</td><td>50 GB / 100 GB</td><td>50 GB / up to 1.5 TB</td><td>Mail-only users, big shared mailboxes</td></tr>' +
+          '</tbody></table><ul class="note"><li>Business plans are for organisations of up to 300 users.</li><li>* In 2026 Microsoft added an optional +50 GB storage entitlement for Business plans, which can take the mailbox to 100 GB.</li><li>Shared mailboxes are free up to 50 GB; over 50 GB they need Exchange Online Plan 2 or similar.</li><li>Limits change. Check Microsoft\'s current Exchange Online limits page before you quote.</li></ul></details>';
       }
       case 'reports': {
         const mb = t.users.filter((u) => u.type === 'shared' || u.lic.length);
-        const tot = mb.reduce((a, u) => a + u.size, 0);
-        const rows = mb.map((u) => '<tr><td>' + esc(u.dn) + '</td><td>' + esc(u.upn) + '</td><td>' + (u.type === 'shared' ? 'Shared' : 'User') + '</td><td>' + u.items.toLocaleString('en-US') + '</td><td>' + u.size.toFixed(1) + ' GB</td></tr>').join('');
-        return '<div class="crumb">Reports › Usage › Mailbox usage</div><h3 class="ph">Mailbox usage</h3>' +
-          '<div class="cards"><div class="card"><div class="cl">Mailboxes</div><div class="cv">' + mb.length + '</div></div><div class="card"><div class="cl">Storage used</div><div class="cv">' + tot.toFixed(1) + ' GB</div></div></div>' +
-          '<table class="tbl"><thead><tr><th>Name</th><th>Address</th><th>Type</th><th>Items</th><th>Size</th></tr></thead><tbody>' + rows + '</tbody></table>';
+        const tot = mb.reduce((x, u) => x + u.size, 0);
+        const arch = mb.filter((u) => u.archive);
+        const big = mb.reduce((x, u) => (u.size > x.size ? u : x), mb[0] || { size: 0, dn: '—' });
+        const rows = mb.map((u) => {
+          const pct = Math.round((u.size / QUOTA) * 100);
+          return '<tr><td>' + esc(u.dn) + '</td><td>' + (u.type === 'shared' ? 'Shared' : 'User') + '</td><td>' + u.items.toLocaleString('en-US') + '</td><td>' + u.size.toFixed(1) + ' GB</td>' +
+            '<td><div class="meter"><div style="width:' + Math.min(100, pct) + '%" class="' + (pct >= 80 ? 'hot' : '') + '"></div></div><span class="small">' + pct + '% of ' + QUOTA + ' GB</span>' + (pct >= 80 ? ' <span class="pill warn">Near limit</span>' : '') + '</td>' +
+            '<td>' + (u.archive ? '<span class="pill">Archive ' + u.archive.toFixed(1) + ' GB</span>' : '<span class="muted">—</span>') + '</td>' +
+            '<td>' + (u.lastAct == null ? '—' : u.lastAct === 0 ? 'Today' : u.lastAct === 1 ? 'Yesterday' : u.lastAct + ' days ago') + (u.lastAct > 90 ? ' <span class="pill warn">Inactive?</span>' : '') + '</td></tr>';
+        }).join('');
+        return '<div class="crumb">Reports › Usage › Exchange › Mailbox usage</div><h3 class="ph">Mailbox usage</h3>' + real('reports') +
+          '<div class="cards"><div class="card"><div class="cl">Mailboxes</div><div class="cv">' + mb.length + '</div></div><div class="card"><div class="cl">Primary mailbox data</div><div class="cv">' + tot.toFixed(1) + ' GB</div></div>' +
+          '<div class="card"><div class="cl">Largest mailbox</div><div class="cv small2">' + esc(big.dn) + ' · ' + big.size.toFixed(1) + ' GB</div></div><div class="card"><div class="cl">Archive mailboxes</div><div class="cv">' + arch.length + '</div></div></div>' +
+          '<details class="explain" open><summary>How to read this report</summary><ul>' +
+          '<li><b>Mailboxes</b> = what you will migrate: licensed users plus shared mailboxes. Admin accounts without a licence have no mailbox.</li>' +
+          '<li><b>Size</b> decides the licence in the new tenant. Business plans give a 50 GB mailbox, E3/E5 and Exchange Online Plan 2 give 100 GB. Anything above about 80% needs a decision before cutover.</li>' +
+          '<li><b>Archive</b> mailboxes are separate from the main mailbox. The new tenant needs a plan that includes an archive, and the migration tool needs a licence that can move archives.</li>' +
+          '<li><b>Shared</b> mailboxes need no licence while they stay under 50 GB.</li>' +
+          '<li><b>Last activity</b>: a mailbox nobody has used for months may not need to move. Ask the customer.</li>' +
+          '<li><b>Total data</b> drives the timeline: more GB means a longer pre-stage, so start it early.</li></ul></details>' +
+          '<table class="tbl"><thead><tr><th>Name</th><th>Type</th><th>Items</th><th>Size</th><th>Used of quota</th><th>Archive</th><th>Last activity</th></tr></thead><tbody>' + rows + '</tbody></table>';
       }
       case 'domains': {
         const rows = t.domains.map((d) => '<tr><td>' + esc(d.name) + (d.def ? ' <span class="pill">Default</span>' : '') + '</td><td>' + domainStatus(S, t, d) + '</td><td>' +
           (d.name.endsWith('.onmicrosoft.com') ? '' : d.status === 'Unverified' ? '<button class="btn link" data-act="ac.continueAdd" data-arg="' + esc(d.name) + '" data-h="verify">Continue setup</button>' : '<button class="btn link" data-act="ac.panel" data-arg="remove:' + esc(d.name) + '" data-h="remove">Remove domain</button>') + '</td></tr>').join('');
-        return '<div class="crumb">Settings › Domains</div><h3 class="ph">Domains</h3><div class="tb"><button class="btn tool" data-act="ac.panel" data-arg="adddomain" data-h="adddomain">+ Add domain</button></div>' +
+        return '<div class="crumb">Settings › Domains</div><h3 class="ph">Domains</h3>' + real('domains') + '<div class="tb"><button class="btn tool" data-act="ac.panel" data-arg="adddomain" data-h="adddomain">+ Add domain</button></div>' +
           '<table class="tbl"><thead><tr><th>Domain name</th><th>Status</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>';
       }
       case 'auth': {
@@ -119,7 +157,7 @@
       case 'trace': {
         const rows = (S.traces || []).map((r) => '<tr><td>' + esc(E.fmtClock(r.at)) + '</td><td>' + esc(r.to) + '</td><td><span class="pill ' + (r.ok ? 'ok' : 'bad') + '">' + esc(r.status) + '</span></td><td>' + esc(r.detail) + '</td></tr>').join('') || '<tr><td colspan="4" class="muted">No messages yet.</td></tr>';
         const opts = S.traceTargets(S).map((a) => '<option>' + esc(a) + '</option>').join('');
-        return '<div class="crumb">Exchange › Mail flow › Message trace</div><h3 class="ph">Message trace</h3>' +
+        return '<div class="crumb">Exchange › Mail flow › Message trace</div><h3 class="ph">Message trace</h3>' + real('trace') +
           '<form class="box row"><span>Send a test message from an outside address to</span><select class="in" name="to" aria-label="Recipient">' + opts + '</select><button class="btn pri" data-act="ac.trace" data-h="trace">Send and trace</button></form>' +
           '<table class="tbl"><thead><tr><th>Time</th><th>Recipient</th><th>Status</th><th>Detail</th></tr></thead><tbody>' + rows + '</tbody></table>';
       }
@@ -228,7 +266,7 @@
         if (g && g !== group) { h += '<div class="ng">' + esc(g) + '</div>'; group = g; }
         return h + '<button class="ni ' + (ac.page === id ? 'on' : '') + (g ? ' sub' : '') + '" data-act="ac.page" data-arg="' + id + '" data-h="nav-' + id + '">' + esc(label) + '</button>';
       }).join('');
-      return '<div class="k-top ac"><span class="kt">Admin Center</span>' +
+      return '<div class="k-top ac"><span class="kt">Admin Center <span class="kmod">modelled on the Microsoft 365 admin center</span></span>' +
         '<div class="tsw" role="group" aria-label="Tenant"><button class="' + (ac.tenant === 'source' ? 'on' : '') + '" data-act="ac.tenant" data-arg="source" data-h="ten-source">Contoso · old tenant</button><button class="' + (ac.tenant === 'target' ? 'on' : '') + '" data-act="ac.tenant" data-arg="target" data-h="ten-target">Fabrikam · new tenant</button></div>' +
         '<span class="ku">admin@' + esc(t.onms) + '</span></div>' +
         '<div class="k-body"><nav class="k-nav" aria-label="Admin navigation">' + nav + '</nav><section class="k-main">' + pageHTML(S, E) + '</section></div>' + panelHTML(S);

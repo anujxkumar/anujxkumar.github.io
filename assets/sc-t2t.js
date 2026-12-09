@@ -4,12 +4,13 @@
   const DOM = 'contoso-demo.com', SRC_ONMS = 'contosodemo.onmicrosoft.com', TGT_DOM = 'fabrikam-demo.com', TGT_ONMS = 'fabrikamdemo.onmicrosoft.com';
   const MX = 'contoso-demo-com.mail.protection.outlook.com';
   const PEOPLE = [
-    ['Jordan', 'Lee', 'j.lee', 4.2, 18420], ['Maria', 'Ortiz', 'm.ortiz', 7.9, 30211], ['Priya', 'Shah', 'p.shah', 2.1, 9310],
-    ['Rosa', 'Kim', 'r.kim', 12.6, 48102], ['Ana', 'Novak', 'a.novak', 18.4, 61007], ['Sam', 'Taylor', 's.taylor', 3.3, 14280],
-    ['Leo', 'Martin', 'l.martin', 5.0, 20117], ['Chen', 'Wei', 'c.wei', 9.7, 35540], ['Emma', 'Brown', 'e.brown', 1.4, 6022],
-    ['Omar', 'Haddad', 'o.haddad', 6.8, 27390]
+    ['Jordan', 'Lee', 'j.lee', 4.2, 18420, 0, 0], ['Maria', 'Ortiz', 'm.ortiz', 7.9, 30211, 0, 1], ['Priya', 'Shah', 'p.shah', 2.1, 9310, 0, 0],
+    ['Rosa', 'Kim', 'r.kim', 12.6, 48102, 12.4, 0], ['Ana', 'Novak', 'a.novak', 46.8, 152310, 0, 0], ['Sam', 'Taylor', 's.taylor', 3.3, 14280, 0, 2],
+    ['Leo', 'Martin', 'l.martin', 5.0, 20117, 0, 0], ['Chen', 'Wei', 'c.wei', 9.7, 35540, 0, 1], ['Emma', 'Brown', 'e.brown', 1.4, 6022, 0, 5],
+    ['Omar', 'Haddad', 'o.haddad', 6.8, 27390, 0, 140]
   ];
-  const SHARED = [['Finance', 'finance', 3.1, 11240], ['Info', 'info', 0.9, 4105]];
+  const SHARED = [['Finance', 'finance', 3.1, 11240, 1], ['Info', 'info', 0.9, 4105, 3]];
+  const TOTAL_GB = 103.8;
   const ALL = PEOPLE.map((p) => p[2]).concat(SHARED.map((s) => s[1]));
   const T = (S) => S.t.target, SR = (S) => S.t.source;
   const EA = (u) => !!u && u.roles.some((r) => r === 'Exchange Administrator' || r === 'Global Administrator');
@@ -23,8 +24,8 @@
     const src = tenant('source', 'Contoso (old tenant)', DOM, SRC_ONMS);
     const tgt = tenant('target', 'Fabrikam (new tenant)', TGT_DOM, TGT_ONMS);
     src.users.push(M.mkUser({ dn: 'Admin', alias: 'admin', domain: SRC_ONMS, roles: ['Global Administrator'] }, src));
-    PEOPLE.forEach(([f, l, a, size, items]) => src.users.push(M.mkUser({ dn: f + ' ' + l, first: f, last: l, alias: a, domain: DOM, lic: ['bs'], size, items }, src)));
-    SHARED.forEach(([n, a, size, items]) => src.users.push(M.mkUser({ dn: n, alias: a, domain: DOM, type: 'shared', size, items }, src)));
+    PEOPLE.forEach(([f, l, a, size, items, archive, lastAct]) => src.users.push(M.mkUser({ dn: f + ' ' + l, first: f, last: l, alias: a, domain: DOM, lic: ['bs'], size, items, archive, lastAct }, src)));
+    SHARED.forEach(([n, a, size, items, lastAct]) => src.users.push(M.mkUser({ dn: n, alias: a, domain: DOM, type: 'shared', size, items, lastAct }, src)));
     src.lic.bs.total = 12;
     tgt.users.push(M.mkUser({ dn: 'Admin', alias: 'admin', domain: TGT_ONMS, roles: ['Global Administrator'] }, tgt));
     [['Dana', 'White', 'd.white'], ['Tom', 'Ruiz', 't.ruiz'], ['Kai', 'Patel', 'k.patel']].forEach(([f, l, a]) => tgt.users.push(M.mkUser({ dn: f + ' ' + l, first: f, last: l, alias: a, domain: TGT_DOM, lic: ['bs'], size: 2, items: 8000 }, tgt)));
@@ -37,7 +38,7 @@
       mainDomain: DOM,
       txtValue: 'MS=ms58231964',
       ac: { tenant: 'source', page: 'home', panel: null },
-      mig: { page: 'projects', wiz: null, project: null, items: [], sel: [], dlg: null },
+      mig: { page: 'projects', wiz: null, project: null, items: [], sel: [], dlg: null, lic: { mbx: 0, umb: 0, tmb: 0 } },
       dns: { records: [
         rec('A', '@', '203.0.113.10', 0, 'a'), rec('CNAME', 'www', DOM, 0, 'www'),
         rec('MX', '@', 'mx1.mailguard-demo.net', 10, 'mx1'), rec('MX', '@', 'mx2.mailguard-demo.net', 20, 'mx2'),
@@ -101,6 +102,7 @@
       return { ok: true, status: 'Delivered', detail: 'Delivered to ' + M.user(T(S), to).upn };
     },
     canFull(S) { return mxOK(S); },
+    prefersBundle(S, i) { const u = M.user(SR(S), i.src); return !!(u && u.archive); },
     fullBlocked: 'Run the final Full pass after the MX record points to the new tenant (step 9), so no new mail is left behind.',
     passResult(S, i, pass) {
       if (!M.user(SR(S), i.src)) return { status: 'Failed', err: 'Source mailbox not found: ' + i.src };
@@ -198,10 +200,15 @@
         { id: 'u', text: 'Open <b>Users › Active users</b> in the <b>old tenant</b> (Contoso)', done: (S) => S.seen['source:users'], hint: { app: 'admin', nav: nav('source', 'home'), h: 'nav-users', text: 'Check the tenant switch at the top says Contoso · old tenant, then open Active users.' } },
         { id: 'r', text: 'Open <b>Reports › Mailbox usage</b>', done: (S) => S.seen['source:reports'], hint: { app: 'admin', nav: nav('source', 'home'), h: 'nav-reports' } },
         { id: 'q1', text: 'How many mailboxes must move (users + shared)?', q: { type: 'input', placeholder: 'number', check: (v) => +v === 12, wrong: 'Count the mailboxes in the Mailbox usage report, users and shared.' }, done: (S) => +S.answers.q1 === 12 },
-        { id: 'q2', text: 'About how much mail is there in total, in GB?', q: { type: 'input', placeholder: 'GB', check: (v) => Math.abs(parseFloat(v) - 75.4) <= 2, wrong: 'The total is at the top of the Mailbox usage report.' }, done: (S) => Math.abs(parseFloat(S.answers.q2) - 75.4) <= 2 }
+        { id: 'q2', text: 'About how much mail is there in total, in GB?', q: { type: 'input', placeholder: 'GB', check: (v) => Math.abs(parseFloat(v) - TOTAL_GB) <= 2, wrong: 'The total is in the "Primary mailbox data" card at the top of the report.' }, done: (S) => Math.abs(parseFloat(S.answers.q2) - TOTAL_GB) <= 2 },
+        { id: 'q3', text: 'Which mailbox is closest to its 50 GB limit?', q: { type: 'choice', options: ['Rosa Kim', 'Ana Novak', 'Chen Wei'], check: (v) => v === 'Ana Novak', wrong: 'Look at the "Used of quota" column for the Near limit flag.' }, done: (S) => S.answers.q3 === 'Ana Novak' },
+        { id: 'q4', text: 'Who has an archive mailbox that also needs to move?', q: { type: 'choice', options: ['Jordan Lee', 'Rosa Kim', 'Nobody'], check: (v) => v === 'Rosa Kim', wrong: 'Check the Archive column.' }, done: (S) => S.answers.q4 === 'Rosa Kim' }
       ],
+      learn: '<p><b>Where:</b> Microsoft 365 admin center › Reports › Usage › Exchange › <b>Mailbox usage</b>. You can export it to CSV. In PowerShell: <span class="mono">Get-EXOMailboxStatistics</span>.</p>' +
+        '<p><b>Why it matters:</b> these numbers decide three things.</p><ul><li><b>Licences in the new tenant:</b> mailbox size and archives decide which Microsoft 365 plan each person needs.</li><li><b>Migration licences:</b> mailboxes, archives and OneDrive each need the right MigrationWiz licence.</li><li><b>Timeline:</b> the more GB, the longer the pre-stage. 100 GB is a weekend; 2 TB is weeks.</li></ul>' +
+        '<p><b>What to write down:</b> number of mailboxes, total GB, the biggest mailbox, who has an archive, shared mailboxes, and mailboxes nobody uses any more.</p>',
       tip: 'Export this list on a real project. It becomes the user CSV, the migration CSV and the alias script, so every later step works from one source.',
-      auto(S) { S.seen['source:users'] = S.seen['source:reports'] = true; S.answers.q1 = '12'; S.answers.q2 = '75.4'; S.ac.tenant = 'source'; S.ac.page = 'reports'; }
+      auto(S) { S.seen['source:users'] = S.seen['source:reports'] = true; S.answers.q1 = '12'; S.answers.q2 = String(TOTAL_GB); S.answers.q3 = 'Ana Novak'; S.answers.q4 = 'Rosa Kim'; S.ac.tenant = 'source'; S.ac.page = 'reports'; }
     },
     {
       title: 'Licences in the new tenant', app: 'admin',
@@ -210,10 +217,14 @@
         { id: 'sw', text: 'Switch the Admin Center to the <b>new tenant</b> (Fabrikam)', done: (S) => Object.keys(S.seen).some((k) => k.startsWith('target:')), hint: { app: 'admin', h: 'ten-target' } },
         { id: 'b', text: 'Open <b>Billing › Licences</b>', done: (S) => S.seen['target:billing'], hint: { app: 'admin', nav: nav('target', 'home'), h: 'nav-billing' } },
         { id: 'buy', text: 'Make sure at least <b>10</b> Business Standard licences are free for the incoming users', done: (S) => S.flags.lic10 || (M.avail(T(S), 'bs') >= 10 && (S.flags.lic10 = true)), hint: { app: 'admin', nav: nav('target', 'billing'), h: 'buy buy2', text: 'Only 5 are free. Buy at least 5 more.' } },
-        { id: 'q', text: 'Do the 2 shared mailboxes need a licence?', q: { type: 'choice', options: ['Yes', 'No'], check: (v) => v === 'No', wrong: 'Look at the note under Shared mailboxes or Licences.' }, done: (S) => S.answers.q === 'No' }
+        { id: 'q', text: 'Do the 2 shared mailboxes need a licence?', q: { type: 'choice', options: ['Yes', 'No'], check: (v) => v === 'No', wrong: 'Read the notes under "Which licence does a user need?" on the Licences page.' }, done: (S) => S.answers.q === 'No' },
+        { id: 'q2', text: 'Ana Novak\'s mailbox is 46.8 GB and Business Standard gives 50 GB. What do you do?', q: { type: 'choice', options: ['Nothing, it fits easily', 'It fits, but plan for it: clean-up, her archive, or more storage', 'Leave her mailbox behind'], check: (v) => v.startsWith('It fits'), wrong: '46.8 of 50 GB is over 90%. It will fit, but she will hit the limit soon after cutover.' }, done: (S) => String(S.answers.q2 || '').startsWith('It fits') }
       ],
+      learn: '<p><b>Where:</b> Billing › Licenses shows what you own and what\'s free. Buy more under Marketplace, or ask the customer\'s licensing reseller (CSP).</p>' +
+        '<p><b>How to choose a plan:</b></p><ul><li><b>Mailbox size:</b> most plans give 50 GB; E3/E5 and Exchange Online Plan 2 give 100 GB.</li><li><b>Apps:</b> desktop Office apps need Business Standard or higher.</li><li><b>Security and devices:</b> Intune and Defender come with Business Premium or E3/E5.</li><li><b>Company size:</b> Business plans stop at 300 users.</li></ul>' +
+        '<p><b>Rule of thumb:</b> match what the customer already uses in the new tenant (here: Business Standard), then handle the exceptions you found in step 1.</p>',
       tip: 'Order licences a few days early. Some resellers take time, and you don\'t want to find a shortfall on cutover night.',
-      auto(S) { const t = T(S); const need = 10 - M.avail(t, 'bs'); if (need > 0) t.lic.bs.total += need; S.flags.lic10 = true; S.seen['target:billing'] = true; S.answers.q = 'No'; S.ac.tenant = 'target'; S.ac.page = 'billing'; }
+      auto(S) { const t = T(S); const need = 10 - M.avail(t, 'bs'); if (need > 0) t.lic.bs.total += need; S.flags.lic10 = true; S.seen['target:billing'] = true; S.answers.q = 'No'; S.answers.q2 = 'It fits, but plan for it: clean-up, her archive, or more storage'; S.ac.tenant = 'target'; S.ac.page = 'billing'; }
     },
     {
       title: 'Create the users in the new tenant', app: 'admin',
@@ -223,6 +234,9 @@
         { id: 'u', text: 'Create the <b>10 users</b>, each with a licence. Quickest: <b>Add multiple users</b> with the CSV', done: (S) => PEOPLE.every((p) => { const u = tgtUser(S, p[2]); return u && u.lic.length; }), hint: { app: 'admin', nav: nav('target', 'users'), h: 'bulk bulkload bulknext', text: 'Active users › Add multiple users › upload the CSV › choose Business Standard.' } },
         { id: 's', text: 'Create the 2 shared mailboxes: <b>finance</b> and <b>info</b> @fabrikam-demo.com', done: (S) => SHARED.every((s) => { const u = tgtUser(S, s[1]); return u && u.type === 'shared'; }), hint: { app: 'admin', nav: nav('target', 'shared'), h: 'addshared' } }
       ],
+      learn: '<p><b>Where:</b> Users › Active users › <b>Add multiple users</b> (download the CSV template, fill it, upload). Shared mailboxes: Teams & groups › Shared mailboxes.</p>' +
+        '<p><b>Why before migrating:</b> the migration tool copies mail <i>into</i> a mailbox. The destination mailbox must already exist, and it only appears once the user has a licence with Exchange Online (a few minutes after assigning it).</p>' +
+        '<p><b>Watch for:</b> usernames that clash with existing staff, and running out of licences halfway through a bulk import.</p>',
       tip: 'Check the new accounts don\'t clash with people who already work at Fabrikam. Two Jordan Lees is a real cutover-night surprise.',
       auto(S) {
         const t = T(S);
@@ -240,6 +254,9 @@
         { id: 't1', text: 'New tenant: create <b>migadmin@fabrikam-demo.com</b>', done: (S) => !!tgtUser(S, 'migadmin'), hint: { app: 'admin', nav: nav('target', 'users'), h: 'adduser unext' } },
         { id: 't2', text: 'New tenant: give it the <b>Exchange Administrator</b> role', done: (S) => EA(tgtUser(S, 'migadmin')), hint: { app: 'admin', nav: nav('target', 'roles'), h: 'role-exchange assign r-exchange' } }
       ],
+      learn: '<p><b>Where:</b> Users › Active users › Add a user (no licence needed), then Roles › Role assignments › <b>Exchange Administrator</b>.</p>' +
+        '<p><b>Why:</b> MigrationWiz signs in to each tenant to read and write mailboxes. It uses modern authentication: an admin signs in and grants consent to the BitTitan app for the whole organisation. Check BitTitan\'s current tenant-to-tenant guide for the exact permissions it asks for.</p>' +
+        '<p><b>Good practice:</b> one dedicated account per tenant, a strong password and MFA, and delete them at closeout.</p>',
       tip: 'Never use a person\'s own admin account for a migration. Dedicated accounts are easy to audit and to delete at closeout.',
       auto(S) {
         [[SR(S), DOM], [T(S), TGT_DOM]].forEach(([t, d]) => { let u = M.user(t, 'migadmin@' + d); if (!u) { u = M.mkUser({ dn: 'Migration Admin', alias: 'migadmin', domain: d }, t); t.users.push(u); } if (!EA(u)) u.roles.push('Exchange Administrator'); });
@@ -252,10 +269,16 @@
         { id: 'c', text: '<b>Create project</b>, choose <b>Mailbox</b> and name it', done: (S) => !!S.mig.project || (S.mig.wiz && S.mig.wiz.step >= 1), hint: { app: 'mig', nav: (S) => { S.mig.page = 'projects'; }, h: 'create pname wnext' } },
         { id: 's', text: 'Source endpoint: <b>Microsoft 365</b>, signed in as the old tenant\'s migadmin, admin consent granted', done: (S) => !!S.mig.project || !!(S.mig.wiz && S.mig.wiz.data.srcOk), hint: { app: 'mig', h: 'epadmin consent accept', text: 'Admin username: migadmin@contoso-demo.com. Then sign in and grant consent.' } },
         { id: 'd', text: 'Destination endpoint: same for the new tenant', done: (S) => !!S.mig.project || !!(S.mig.wiz && S.mig.wiz.data.dstOk), hint: { app: 'mig', h: 'epadmin consent accept', text: 'Admin username: migadmin@fabrikam-demo.com.' } },
-        { id: 'v', text: 'Review and <b>Save project</b>', done: (S) => !!S.mig.project, hint: { app: 'mig', h: 'wnext wsave' } }
+        { id: 'v', text: 'Review and <b>Save project</b>', done: (S) => !!S.mig.project, hint: { app: 'mig', h: 'wnext wsave' } },
+        { id: 'lq', text: 'Which licence type can move Rosa\'s archive mailbox?', q: { type: 'choice', options: ['Mailbox Migration', 'User Migration Bundle'], check: (v) => v === 'User Migration Bundle', wrong: 'Open Licences in the Migration Console and read what each type covers.' }, done: (S) => S.answers.lq === 'User Migration Bundle', hint: { app: 'mig', nav: (S) => { S.mig.page = 'licences'; }, h: 'nav-lic' } },
+        { id: 'lb', text: '<b>Licences</b>: buy enough for all 12 mailboxes, including a <b>User Migration Bundle</b> for Rosa', done: (S) => S.mig.lic.umb + S.mig.lic.tmb >= 1 && S.mig.lic.mbx + S.mig.lic.umb + S.mig.lic.tmb >= 12, hint: { app: 'mig', nav: (S) => { S.mig.page = 'licences'; }, h: 'nav-lic licqty licbuy', text: 'Cheapest correct mix: 11 Mailbox Migration + 1 User Migration Bundle. 12 bundles also works, at a higher cost.' } }
       ],
+      learn: '<p><b>Where:</b> BitTitan MigrationWiz (migrationwiz.bittitan.com) › Go to My Projects › Create Project › <b>Mailbox</b>. Licences: the Purchase page.</p>' +
+        '<p><b>Endpoints:</b> a saved connection to one tenant: type (Microsoft 365), admin account, consent. One project has a source and a destination endpoint.</p>' +
+        '<p><b>Which licence:</b></p><ul><li><b>Mailbox Migration</b>: one mailbox, up to 50 GB, 10 passes. Can\'t move archives.</li><li><b>User Migration Bundle</b>: one user\'s mailbox, archive and OneDrive, no data limit, valid 12 months.</li><li><b>Tenant Migration Bundle</b>: for moving a whole tenant, Teams and SharePoint included.</li></ul>' +
+        '<p>Archives move in their own <b>Personal Archive</b> project. This simulation moves the primary mailboxes only.</p>',
       tip: 'Name projects so someone else can read them at 2 a.m.: who, what, and which batch.',
-      auto(S) { S.mig.project = { name: 'Contoso to Fabrikam – Mailboxes', srcName: 'Contoso – source tenant', dstName: 'Fabrikam – destination tenant', srcAdmin: 'migadmin@' + DOM, dstAdmin: 'migadmin@' + TGT_DOM }; S.mig.wiz = null; S.mig.page = 'project'; }
+      auto(S) { if (S.mig.lic.umb + S.mig.lic.tmb < 1) S.mig.lic.umb += 1; const tot = S.mig.lic.mbx + S.mig.lic.umb + S.mig.lic.tmb; if (tot < 12) S.mig.lic.mbx += 12 - tot; S.answers.lq = 'User Migration Bundle'; S.mig.project = { name: 'Contoso to Fabrikam – Mailboxes', srcName: 'Contoso – source tenant', dstName: 'Fabrikam – destination tenant', srcAdmin: 'migadmin@' + DOM, dstAdmin: 'migadmin@' + TGT_DOM }; S.mig.wiz = null; S.mig.page = 'project'; }
     },
     {
       title: 'Add and check the mailboxes', app: 'mig',
@@ -267,6 +290,9 @@
         { id: 'v', text: '<b>Select all</b>, then <b>Verify credentials</b>', done: (S) => items(S).length >= 12 && items(S).every((i) => i.verified !== undefined), hint: { app: 'mig', nav: (S) => { S.mig.page = 'project'; }, h: 'selall verify' } },
         { id: 'ok', text: 'All 12 verified (fix any that fail)', done: (S) => items(S).length >= 12 && items(S).every((i) => i.verified), hint: { app: 'mig', nav: (S) => { S.mig.page = 'project'; }, h: 'item-o.haddad edittgt saveitem verify', text: 'Open the error on the failed row, correct the destination address, save, then verify again.' } }
       ],
+      learn: '<p><b>Where:</b> in the project, Add › <b>Bulk Add</b> (CSV with source and destination email), then select all › <b>Verify Credentials</b>.</p>' +
+        '<p><b>Why verify:</b> it checks the tool can sign in and find every mailbox on both sides, without moving data. Fix failures now, not on cutover night.</p>' +
+        '<p><b>Common failures:</b> a typo in the address, a destination user with no licence (so no mailbox yet), or a mailbox created minutes ago that isn\'t ready.</p>',
       tip: 'The source side uses the <b>onmicrosoft.com</b> addresses on purpose. contoso-demo.com leaves the old tenant on cutover night, and the project must keep working after that.',
       auto(S) {
         if (!items(S).length) { S.flags.typo = false; helpers.migCsv(S).forEach(([src, tgt]) => S.mig.items.push({ src, tgt, status: 'Not started', prog: 0 })); }
@@ -287,8 +313,11 @@
         { id: 'p', text: 'Select all and start a <b>Pre-Stage pass</b> (items older than 30 days)', done: (S) => !!S.flags.preStarted, hint: { app: 'mig', nav: (S) => { S.mig.page = 'project'; }, h: 'selall start startgo' } },
         { id: 'c', text: 'All 12 mailboxes completed the pre-stage pass', done: (S) => items(S).length >= 12 && items(S).every((i) => i.pre), hint: { app: 'mig', h: 'item-r.kim', text: 'Read the failed row\'s error, then check that user in the new tenant\'s Admin Center (Active users). Fix it, then select the failed mailbox and start the Pre-Stage pass again.' } }
       ],
+      learn: '<p><b>Where:</b> select mailboxes › Start › <b>Pre-Stage Migration</b>, then choose how old the mail must be (for example 30 days).</p>' +
+        '<p><b>Why:</b> most of the data moves days before cutover while people keep working, so the cutover-night pass only has a few days of mail left. The biggest mailboxes (here Ana\'s 46.8 GB) take longest, so start early.</p>' +
+        '<p><b>What to watch:</b> failed items and their error, and the speed (GB per hour) to check the plan still holds.</p>',
       tip: 'Send users a short note before pre-stage: nothing changes for them yet, and the date of cutover.',
-      auto(S) { const u = tgtUser(S, 'r.kim'); if (u && !u.lic.length) { if (M.avail(T(S), 'bs') <= 0) T(S).lic.bs.total++; u.lic = ['bs']; } S.flags.preStarted = true; items(S).forEach((i) => { const s = M.user(SR(S), i.src); Object.assign(i, { pre: true, status: 'Completed', err: null, moved: Math.round((s ? s.items : 0) * 0.82) }); }); S.clock += 2880; }
+      auto(S) { const u = tgtUser(S, 'r.kim'); if (u && !u.lic.length) { if (M.avail(T(S), 'bs') <= 0) T(S).lic.bs.total++; u.lic = ['bs']; } S.flags.preStarted = true; items(S).forEach((i) => { const s = M.user(SR(S), i.src); if (!i.licType) i.licType = s && s.archive ? 'umb' : 'mbx'; Object.assign(i, { pre: true, status: 'Completed', err: null, moved: Math.round((s ? s.items : 0) * 0.82) }); }); S.clock += 2880; }
     },
     {
       title: 'Cutover night: move the domain', app: 'admin',
@@ -300,6 +329,9 @@
         { id: 'x', text: 'DNS Manager: add the <b>TXT</b> verification record the new tenant shows you', done: (S) => S.dns.records.some((r) => r.type === 'TXT' && r.value.trim() === S.txtValue), hint: { app: 'dns', h: 'dnsadd dnsaddval dnsaddsave', text: 'Type TXT, name @, value MS=ms58231964.' } },
         { id: 'v', text: 'New tenant: <b>Verify</b> the domain', done: (S) => { const d = M.domain(T(S), DOM); return !!d && d.status !== 'Unverified'; }, hint: { app: 'admin', nav: nav('target', 'domains'), h: 'verify verify2' } }
       ],
+      learn: '<p><b>Why this order:</b> a domain can be in only one Microsoft 365 tenant. Remove it from the old tenant (its users fall back to the onmicrosoft.com domain), then add it to the new one and prove you own it with a TXT record.</p>' +
+        '<p><b>Where:</b> Settings › Domains in each admin center; the TXT record goes in at the DNS host.</p>' +
+        '<p><b>Watch for:</b> removal can take a while, and the new tenant refuses the domain until it is fully gone from the old one.</p>',
       tip: 'Lower the MX record\'s TTL a day before cutover so the change reaches everyone quickly, and have every step of tonight written down in order.',
       auto(S) {
         if (M.domain(SR(S), DOM)) { M.renameDomain(SR(S), DOM, SRC_ONMS); SR(S).domains = SR(S).domains.filter((d) => d.name !== DOM); SR(S).domains[0].def = true; }
@@ -318,6 +350,8 @@
         { id: 'dk', text: 'Point both DKIM CNAMEs at the <b>new tenant</b> (values: Admin Center › Email authentication)', done: dkimOK, hint: { app: 'admin', nav: nav('target', 'auth'), h: 'nav-auth dnsedit-dkim1 dnsedit-dkim2', text: 'Copy each value from the new tenant\'s Email authentication page into DNS Manager.' } },
         { id: 'on', text: 'Admin Center (new tenant): <b>Enable DKIM signing</b>', done: (S) => !!T(S).dkim[DOM], hint: { app: 'admin', nav: nav('target', 'auth'), h: 'dkim' } }
       ],
+      learn: '<p><b>The records in plain words:</b></p><ul><li><b>MX</b>: where mail for the domain is delivered. Changing it is the moment mail starts arriving in the new tenant.</li><li><b>SPF</b> (TXT): which servers may send mail as the domain. Remove services you no longer use.</li><li><b>DKIM</b> (two CNAMEs): a signature that proves mail really came from you. Each tenant has its own values.</li><li><b>Autodiscover</b> (CNAME): helps Outlook find the mailbox. It stays the same between Microsoft 365 tenants.</li></ul>' +
+        '<p><b>Where:</b> the DNS host. The correct values are in the new tenant\'s domain setup and DKIM pages.</p>',
       tip: 'The gateway still receives mail for a while from servers holding the old answer. Leave it running for a day or two, set to deliver to the new tenant.',
       auto(S) {
         const keep = S.dns.records.filter((r) => !(r.type === 'MX') && r.value !== 'MS=ms40517322');
@@ -342,6 +376,8 @@
         { id: 'f', text: 'Migration Console: select all and run the <b>Full migration</b> pass', done: (S) => items(S).length >= 12 && items(S).every((i) => i.full), hint: { app: 'mig', nav: (S) => { S.mig.page = 'project'; }, h: 'selall start fullradio startgo' } },
         { id: 'e', text: 'Review and accept any mailbox that finished with errors', done: (S) => items(S).length >= 12 && items(S).every((i) => i.full && (i.status !== 'Completed with errors' || i.ack)), hint: { app: 'mig', nav: (S) => { S.mig.page = 'project'; }, h: 'item-c.wei ack' } }
       ],
+      learn: '<p><b>Why PowerShell here:</b> the portal adds addresses one mailbox at a time. A script does all 12 the same way in seconds, and the CSV is your record of what changed.</p>' +
+        '<p><b>Full pass:</b> after the MX change, a Full Migration moves everything not yet copied (the last few days). Items that can\'t move, like messages over 150 MB, are listed so you can tell the user.</p>',
       tip: 'Keep the alias CSV with the project records. If anything bounces next week, it\'s the first thing you\'ll check.',
       auto(S) {
         S.term.connected = true;
@@ -363,6 +399,9 @@
         { id: 'k2', check: true, text: 'Old tenant licences kept for 30 days as a fallback, then cancelled', done: (S) => !!S.checks.k2 },
         { id: 'k3', check: true, text: 'Migration admin accounts deleted and the project archived', done: (S) => !!S.checks.k3 }
       ],
+      learn: '<p><b>Check from outside:</b> <span class="mono">Resolve-DnsName</span> (or an online MX lookup) shows what the internet sees, not just what you typed.</p>' +
+        '<p><b>Message trace:</b> Exchange admin center › Mail flow › Message trace proves a message arrived and where it went.</p>' +
+        '<p><b>Handover:</b> tell users what changes for them, keep the old tenant for a fallback period, and remove migration accounts and licences when you\'re done.</p>',
       tip: 'Write the closeout note while it\'s fresh: what moved, what didn\'t (like the oversized items), and who signed off.',
       auto(S) { S.flags.mxChecked = true; (S.traces = S.traces || []).unshift({ ok: true, status: 'Delivered', detail: 'Delivered to j.lee@' + TGT_DOM, to: 'j.lee@' + DOM, at: S.clock }); S.checks.k1 = S.checks.k2 = S.checks.k3 = true; }
     }
@@ -375,7 +414,7 @@
     title: 'Tenant-to-tenant mailbox migration',
     guide: GUIDE,
     startClock: 480,
-    summary: '12 mailboxes and 75 GB moved from Contoso to Fabrikam, the contoso-demo.com domain moved with them, mail flows straight to the new tenant with SPF and DKIM in place, and the old addresses still work.',
+    summary: '12 mailboxes and about 104 GB moved from Contoso to Fabrikam, the contoso-demo.com domain moved with them, mail flows straight to the new tenant with SPF and DKIM in place, and the old addresses still work.',
     apps: [{ id: 'admin', name: 'Admin Center' }, { id: 'mig', name: 'Migration Console' }, { id: 'dns', name: 'DNS Manager' }, { id: 'term', name: 'Terminal', unlock: 9 }],
     init,
     steps,

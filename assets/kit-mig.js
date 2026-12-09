@@ -3,6 +3,31 @@
   'use strict';
   const TYPES = ['Microsoft 365 (Exchange Online)', 'Exchange Server 2013+', 'IMAP', 'Google Workspace'];
 
+  const LT = {
+    mbx: { name: 'Mailbox Migration', what: 'One mailbox. Up to 50 GB of data and 10 passes. Cannot move archive mailboxes.' },
+    umb: { name: 'User Migration Bundle', what: 'One user: mailbox, archive and OneDrive. No data limit. Valid for 12 months, applied to the user.' },
+    tmb: { name: 'Tenant Migration Bundle', what: 'Everything in the User Migration Bundle, plus what a full tenant move needs (Teams, SharePoint). For whole-tenant moves.' }
+  };
+  const real = (t) => '<div class="real"><b>In the real product:</b> ' + t + '</div>';
+  const used = (S, k) => S.mig.items.filter((i) => i.licType === k).length;
+  const free = (S, k) => (S.mig.lic[k] || 0) - used(S, k);
+
+  function licPage(S) {
+    const cards = Object.keys(LT).map((k) => '<div class="lcard"><div class="row sb"><b>' + LT[k].name + '</b><span class="pill">' + (S.mig.lic[k] || 0) + ' owned · ' + used(S, k) + ' used</span></div><p class="note">' + LT[k].what + '</p></div>').join('');
+    return '<div class="crumb">Licences</div><h3 class="ph">Migration licences</h3>' +
+      real('BitTitan MigrationWiz › Purchase (migrationwiz.bittitan.com). Current prices: bittitan.com/pricing') +
+      '<div class="lgrid">' + cards + '</div>' +
+      '<details class="explain" open><summary>Which licence do I need?</summary><ul>' +
+      '<li>MigrationWiz charges <b>per item you move</b>. The licence type depends on the <b>source</b>: a mailbox, an archive, OneDrive or a whole tenant.</li>' +
+      '<li><b>Mail only, every mailbox under 50 GB:</b> Mailbox Migration licences, one per mailbox (shared mailboxes too).</li>' +
+      '<li><b>The user has an archive or OneDrive to move, or a mailbox over 50 GB:</b> a User Migration Bundle for that user.</li>' +
+      '<li><b>Moving the whole tenant, Teams and SharePoint included:</b> the Tenant Migration Bundle.</li>' +
+      '<li>A licence is used when the first pass for that item succeeds. Retries and later passes don\'t use another one (up to 10 passes).</li></ul></details>' +
+      '<form class="box row wrap"><label class="fl inl">Licence type<select class="in" name="lt">' + Object.keys(LT).map((k) => '<option value="' + k + '">' + LT[k].name + '</option>').join('') + '</select></label>' +
+      '<label class="fl inl">Quantity<input class="in sm" name="qty" type="number" min="1" value="1" data-h="licqty"></label>' +
+      '<button class="btn pri" data-act="mig.buyLic" data-h="licbuy">Buy (simulated)</button></form>';
+  }
+
   function statusPill(i) {
     const cls = { 'Not started': '', Verified: 'ok', Queued: 'warn', Running: 'warn', Completed: 'ok', 'Completed with errors': 'warn', Failed: 'bad' }[i.status] || '';
     return '<span class="pill ' + cls + '">' + esc(i.status) + (i.status === 'Running' ? ' ' + Math.round(i.prog * 100) + '%' : '') + '</span>';
@@ -38,18 +63,18 @@
       body = '<div class="box"><div><b>' + esc(d.pname) + '</b> · Mailbox project</div><div>Source: ' + esc(d.srcName) + ' (' + esc(d.srcAdmin) + ')</div><div>Destination: ' + esc(d.dstName) + ' (' + esc(d.dstAdmin) + ')</div></div>';
       foot = '<button class="btn" data-act="mig.wBack">Back</button><button class="btn pri" data-act="mig.save" data-h="wsave">Save project</button>';
     }
-    return '<div class="crumb">Projects › Create project › Mailbox</div><h3 class="ph">Create a mailbox migration project</h3>' + tabs + '<form class="box form">' + body + '<div class="row">' + foot + '</div></form>';
+    return '<div class="crumb">Projects › Create project › Mailbox</div><h3 class="ph">Create a mailbox migration project</h3>' + real('MigrationWiz › Go to My Projects › Create Project › Mailbox. An endpoint is a saved connection to one tenant.') + tabs + '<form class="box form">' + body + '<div class="row">' + foot + '</div></form>';
   }
 
   function projectHTML(S) {
     const m = S.mig, p = m.project;
     const rows = m.items.map((i, ix) => '<tr><td><input type="checkbox" name="sel" value="' + ix + '" ' + (m.sel.includes(ix) ? 'checked' : '') + ' aria-label="Select ' + esc(i.src) + '" data-act-change="mig.toggle" data-arg="' + ix + '"></td>' +
-      '<td>' + esc(i.src) + '</td><td>' + esc(i.tgt) + '</td><td>' + statusPill(i) + '</td><td>' + esc([i.pre ? 'Pre-stage' : '', i.full ? 'Full' : ''].filter(Boolean).join(' + ') || '—') + '</td>' +
+      '<td>' + esc(i.src) + '</td><td>' + esc(i.tgt) + '</td><td>' + statusPill(i) + (i.licType ? '<div class="small muted">' + (i.licType === 'umb' ? 'Bundle licence' : 'Mailbox licence') + '</div>' : '') + '</td><td>' + esc([i.pre ? 'Pre-stage' : '', i.full ? 'Full' : ''].filter(Boolean).join(' + ') || '—') + '</td>' +
       '<td>' + (i.err ? '<button class="btn link" data-act="mig.detail" data-arg="' + ix + '" data-h="item-' + esc(i.src.split('@')[0]) + '">' + esc(i.err) + '</button>' : '<button class="btn link muted" data-act="mig.detail" data-arg="' + ix + '">Details</button>') + '</td></tr>').join('') ||
       '<tr><td colspan="6" class="muted">No mailboxes in this project yet. Use Add › Bulk add.</td></tr>';
     const allSel = m.items.length && m.sel.length === m.items.length;
     return '<div class="crumb">Projects › ' + esc(p.name) + '</div><h3 class="ph">' + esc(p.name) + '</h3>' +
-      '<div class="row sb muted small">Source: ' + esc(p.srcName) + ' · Destination: ' + esc(p.dstName) + '</div>' +
+      '<div class="row sb muted small">Source: ' + esc(p.srcName) + ' · Destination: ' + esc(p.dstName) + ' · Licences free: ' + free(S, 'mbx') + ' Mailbox, ' + free(S, 'umb') + ' Bundle</div>' +
       '<div class="tb"><button class="btn tool" data-act="mig.dlg" data-arg="bulk" data-h="bulkadd">Add › Bulk add</button>' +
       '<button class="btn tool" data-act="mig.selAll" data-h="selall">' + (allSel ? 'Clear selection' : 'Select all') + '</button>' +
       '<button class="btn tool" data-act="mig.verify" data-h="verify">Verify credentials</button>' +
@@ -96,13 +121,16 @@
       let main;
       if (m.page === 'wizard') main = wizardHTML(S);
       else if (m.page === 'project' && m.project) main = projectHTML(S);
-      else main = '<h3 class="ph">Projects</h3><div class="tb"><button class="btn tool pri" data-act="mig.create" data-h="create">+ Create project</button></div>' +
+      else if (m.page === 'licences') main = licPage(S);
+      else main = '<h3 class="ph">Projects</h3>' + real('MigrationWiz (migrationwiz.bittitan.com) › Go to My Projects') + '<div class="tb"><button class="btn tool pri" data-act="mig.create" data-h="create">+ Create project</button></div>' +
         (m.project ? '<table class="tbl"><thead><tr><th>Project</th><th>Type</th><th>Mailboxes</th></tr></thead><tbody><tr class="click" data-act="mig.openProject" data-h="openproject"><td>' + esc(m.project.name) + '</td><td>Mailbox</td><td>' + m.items.length + '</td></tr></tbody></table>' : '<p class="muted">No projects yet.</p>');
-      return '<div class="k-top mig"><span class="kt">Migration Console</span><div class="knav"><button class="on" data-act="mig.home">Projects</button><span>Endpoints</span><span>Licences</span><span>Reports</span></div><span class="ku">migrations@demo-msp.com</span></div>' +
+      return '<div class="k-top mig"><span class="kt">Migration Console <span class="kmod">modelled on BitTitan MigrationWiz</span></span><div class="knav"><button class="' + (m.page !== 'licences' ? 'on' : '') + '" data-act="mig.home">Projects</button><button class="' + (m.page === 'licences' ? 'on' : '') + '" data-act="mig.licPage" data-h="nav-lic">Licences</button></div><span class="ku">migrations@demo-msp.com</span></div>' +
         '<div class="k-body"><section class="k-main wide">' + main + '</section></div>' + dialogHTML(S);
     },
     actions: {
-      home(S) { S.mig.page = 'projects'; S.mig.dlg = null; },
+      home(S) { S.mig.page = S.mig.project ? 'project' : 'projects'; S.mig.dlg = null; },
+      licPage(S) { S.mig.page = 'licences'; S.mig.dlg = null; },
+      buyLic(S, a, fd, E) { const n = parseInt(fd.qty, 10); if (!(n > 0)) return E.toast('Enter a quantity.', 'warn'); S.mig.lic[fd.lt] = (S.mig.lic[fd.lt] || 0) + n; E.toast(n + ' × ' + LT[fd.lt].name + ' added (simulated purchase).'); },
       create(S, a, fd, E) {
         if (S.mig.project) return E.toast('This simulation uses one project. Open it below.', 'warn');
         S.mig.page = 'wizard'; S.mig.wiz = { step: 0, data: {} };
@@ -185,17 +213,28 @@
         if (pass === 'full' && !S.canFull(S)) { m.dlg = null; return E.toast(S.fullBlocked, 'warn'); }
         const ids = m.sel.slice();
         m.dlg = null;
+        const noLic = [];
+        ids.forEach((ix) => {
+          const i = m.items[ix];
+          if (i.licType) return;
+          const order = S.prefersBundle && S.prefersBundle(S, i) ? ['umb', 'tmb', 'mbx'] : ['mbx', 'umb', 'tmb'];
+          const k = order.find((x) => free(S, x) > 0);
+          if (k) i.licType = k; else noLic.push(ix);
+        });
+        if (noLic.length) { noLic.forEach((ix) => { const i = m.items[ix]; i.status = 'Failed'; i.err = 'No licence available. Buy migration licences on the Licences page, then start again.'; }); E.toast(noLic.length + ' mailbox(es) have no licence. Open Licences.', 'warn'); }
+        const runIds = ids.filter((ix) => !noLic.includes(ix));
+        if (!runIds.length) return;
         if (pass === 'pre') S.flags.preStarted = true; else S.flags.fullStarted = true;
-        ids.forEach((ix) => { const i = m.items[ix]; i.status = 'Queued'; i.prog = 0; i.err = null; });
-        E.runJob({ label: (pass === 'pre' ? 'Pre-Stage pass' : 'Full migration pass') + ' for ' + ids.length + ' mailboxes…', ms: pass === 'pre' ? 8000 : 6000, min: pass === 'pre' ? 2880 : 300,
-          tick(p) { ids.forEach((ix, n) => { const i = m.items[ix]; const local = Math.max(0, Math.min(1, p * 1.6 - n * 0.05)); if (local > 0) { i.status = 'Running'; i.prog = local; } }); },
+        runIds.forEach((ix) => { const i = m.items[ix]; i.status = 'Queued'; i.prog = 0; i.err = null; });
+        E.runJob({ label: (pass === 'pre' ? 'Pre-Stage pass' : 'Full migration pass') + ' for ' + runIds.length + ' mailboxes…', ms: pass === 'pre' ? 8000 : 6000, min: pass === 'pre' ? 2880 : 300,
+          tick(p) { runIds.forEach((ix, n) => { const i = m.items[ix]; const local = Math.max(0, Math.min(1, p * 1.6 - n * 0.05)); if (local > 0) { i.status = 'Running'; i.prog = local; } }); },
           done() {
             let failed = 0;
-            ids.forEach((ix) => {
+            runIds.forEach((ix) => {
               const i = m.items[ix];
               const r = S.passResult(S, i, pass);
               Object.assign(i, r);
-              if (r.status === 'Failed') failed++;
+              if (r.status === 'Failed') { failed++; if (!i.pre && !i.full) i.licType = null; }
             });
             E.toast(failed ? failed + ' mailbox(es) failed. Open the error to see why.' : (pass === 'pre' ? 'Pre-Stage pass finished.' : 'Full pass finished.'), failed ? 'warn' : 'info');
           } });

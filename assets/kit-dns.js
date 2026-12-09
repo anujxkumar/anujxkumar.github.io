@@ -21,8 +21,9 @@
         '<label class="fl inl">Name<input class="in sm2" name="name" value="@" data-h="dnsname"></label><label class="fl inl">Priority (MX)<input class="in sm" name="prio" value="0" type="number"></label>' +
         '<label class="fl inl grow">Value<input class="in mono" name="value" data-h="dnsaddval"></label><label class="fl inl">TTL<input class="in sm" name="ttl" value="3600" type="number"></label>' +
         '<button class="btn pri" data-act="dns.add" data-h="dnsaddsave">Add record</button><button class="btn" data-act="dns.cancel">Cancel</button></form>' : '';
-      return '<div class="k-top dns"><span class="kt">DNS Manager</span><span class="kmut">registrar-demo.net</span><span class="ku">Zone: ' + esc(S.mainDomain) + '</span></div>' +
+      return '<div class="k-top dns"><span class="kt">DNS Manager <span class="kmod">like your DNS host\'s records page</span></span><span class="kmut">registrar-demo.net</span><span class="ku">Zone: ' + esc(S.mainDomain) + '</span></div>' +
         '<div class="k-body"><section class="k-main wide"><div class="crumb">Domains › ' + esc(S.mainDomain) + ' › DNS records</div><h3 class="ph">DNS records</h3>' +
+        '<div class="real"><b>In the real world:</b> wherever the domain\'s DNS is hosted: the registrar (GoDaddy, Namecheap…) or a DNS service (Cloudflare, Azure DNS). Not sure where? Run <span class="mono">Resolve-DnsName ' + esc(S.mainDomain) + ' -Type NS</span>.</div>' +
         '<div class="tb"><button class="btn tool" data-act="dns.new" data-h="dnsadd">+ Add record</button></div>' + add +
         '<table class="tbl"><thead><tr><th>Type</th><th>Name</th><th>Priority</th><th>Value</th><th>TTL</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' +
         '<p class="note">Changes go live within a few minutes. Other resolvers may keep the old answer until the TTL runs out.</p></section></div>';
@@ -61,7 +62,7 @@
       if (cur && !S.term.set) S.term.prefill = cur.value;
       S.term.set = false;
       const lines = S.term.lines.map((l) => '<div class="tl ' + l.cls + '">' + esc(l.txt) + '</div>').join('');
-      return '<div class="k-top term"><span class="kt">Terminal · PowerShell 7</span><span class="ku">' + (S.term.connected ? 'Connected: Exchange Online (Fabrikam)' : 'Not connected') + '</span></div>' +
+      return '<div class="k-top term"><span class="kt">Terminal · PowerShell 7 <span class="kmod">with the ExchangeOnlineManagement module</span></span><span class="ku">' + (S.term.connected ? 'Connected: Exchange Online (Fabrikam)' : 'Not connected') + '</span></div>' +
         '<div class="termwin" id="termwin">' + lines +
         '<div class="tin"><span class="ps">PS C:\\migration&gt;</span><input id="termin" class="termin" data-enter="term.run" value="' + esc(S.term.prefill || '') + '" aria-label="PowerShell command" autocomplete="off" spellcheck="false" data-h="term"></div></div>';
     },

@@ -60,7 +60,7 @@
 
     toast(msg, kind) {
       const id = Math.random();
-      this.toasts.push({ id, msg, kind: kind || 'info' });
+      this.toasts.push({ id, msg, kind: kind || 'info' }); if (this.toasts.length > 3) this.toasts.shift();
       this.renderToasts();
       setTimeout(() => { this.toasts = this.toasts.filter((t) => t.id !== id); this.renderToasts(); }, 5000);
     },
@@ -180,11 +180,12 @@
         (st.breakNote && S.breakIt ? '<div class="brknote">Break-it mode: ' + st.breakNote + '</div>' : '') +
         (st.extra ? st.extra(S) : '') +
         '<ol class="tasks">' + items + '</ol>' +
-        (st.tip ? '<div class="tip"><b>Real-world tip</b><br>' + st.tip + '</div>' : '') +
         '<div class="gnav">' +
         (all ? '<button class="btn pri big" data-act="next">' + (S.step === n - 1 ? 'Finish project' : 'Continue to step ' + (S.step + 2)) + ' →</button>'
           : '<button class="btn ghost" data-act="skip" title="Completes this step automatically">Skip this step</button>') +
         '</div>' +
+        (st.learn ? '<details class="learn" ' + (S.learnClosed ? '' : 'open') + '><summary>Learn: how this works in real life</summary><div class="lbody">' + st.learn + '</div></details>' : '') +
+        (st.tip ? '<div class="tip"><b>Real-world tip</b><br>' + st.tip + '</div>' : '') +
         '<div class="progress" aria-label="Project progress"><div style="width:' + Math.round((S.step / n) * 100) + '%"></div></div>';
     },
 
