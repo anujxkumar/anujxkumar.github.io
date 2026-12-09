@@ -249,3 +249,5 @@ button{font:inherit;cursor:pointer}
 .tbl tr.selrow td{background:#E7EEF8}
 .keybox{background:#F3F5F7;border:1px solid #D5DCE3;padding:3px 8px;border-radius:4px;word-break:break-all}
 .row .errbox{flex:1}
+.k-top.old{background:#4A4F57}.k-top.mx{background:#2E5E3A}.k-top.bench{background:#3D3A35}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
