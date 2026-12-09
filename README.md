@@ -8,4 +8,4 @@ Interactive simulations of real IT projects, built from the guidebooks at [githu
 - `assets/kit-*.js` – generic portal screens (Admin Center, Migration Console, DNS Manager, Terminal)
 - `assets/sc-t2t.js` – the tenant-to-tenant scenario
 
-Static site, no build step, no tracking. All companies, people and addresses are fictional; screens are generic and not affiliated with any vendor.
+Static site, no build step, no tracking. All companies, people and addresses are fictional. Screens are simplified teaching versions modelled on the Microsoft 365 admin center and BitTitan MigrationWiz; not affiliated with or endorsed by Microsoft or BitTitan.
