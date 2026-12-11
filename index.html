@@ -17,13 +17,15 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/site.css?v=6">
+<link rel="stylesheet" href="assets/ref.css?v=7">
 <style>.gh{margin:30px 0 0;font-size:18px;color:var(--text)}</style>
 </head>
 <body>
 <header class="top"><div class="wrap">
 <a class="logo" href="index.html"><span>AK</span>Anuj Kumar</a>
 <nav class="links" aria-label="Main">
-<a href="#sims">Simulations</a><a href="#challenges">Challenges</a><a href="#how">How it works</a><a href="#guides">Guidebooks</a><a href="#about">About</a>
+<a href="#sims">Simulations</a><a href="#challenges">Challenges</a><a href="#how">How it works</a><a href="reference.html">Reference</a><a href="#guides">Guidebooks</a><a href="#about">About</a>
+<button class="srchbtn" data-search type="button" aria-label="Search the site">Search <kbd>Ctrl K</kbd></button>
 <a class="cta" href="https://github.com/anujxkumar">GitHub</a>
 </nav>
 </div></header>
@@ -102,6 +104,17 @@
 <article class="scard live"><div class="meta"><span>Microsoft 365 · DNS</span><span>~5 min</span></div><h3>Email stopped after a DNS change</h3><p>Customers' emails bounce and outgoing mail lands in spam. Read the DNS from outside, spot what changed, fix it and test.</p><a class="go" href="challenge-mail.html">Start challenge →</a></article>
 <article class="scard live"><div class="meta"><span>Azure · network</span><span>~10 min</span></div><h3>The app can't reach the file server</h3><p>Yesterday's firewall change broke access to the office. Follow the path hop by hop: effective routes, firewall rules, VPN.</p><a class="go" href="challenge-network.html">Start challenge →</a></article>
 <article class="scard live"><div class="meta"><span>Endpoint · Intune</span><span>~5 min</span></div><h3>Laptops skip the company setup</h3><p>New laptops show plain Windows setup. Follow device → profile → group to find the broken link.</p><a class="go" href="challenge-autopilot.html">Start challenge →</a></article>
+</div>
+</section>
+
+<section id="reference" class="wrap sec">
+<h2>Quick reference</h2>
+<p class="sub">For the middle of a real project. Press <span class="kbd">Ctrl K</span> on any page to search all of it.</p>
+<div class="hubgrid">
+<a class="hubcard" href="errors.html"><p class="n">39 ERRORS</p><h3>Error code lookup</h3><p>What the code means and the fix, in the order to try it.</p></a>
+<a class="hubcard" href="glossary.html"><p class="n">74 TERMS</p><h3>Glossary</h3><p>Plain-English definitions linked to simulations.</p></a>
+<a class="hubcard" href="cheatsheets.html"><p class="n">56 COMMANDS</p><h3>Cheatsheets</h3><p>Copy-ready commands for daily checks.</p></a>
+<a class="hubcard" href="flashcards.html"><p class="n">93 CARDS</p><h3>Flashcards</h3><p>Revise by topic; progress stays in your browser.</p></a>
 </div>
 </section>
 
@@ -193,5 +206,7 @@
 <span>© 2026 Anuj Kumar</span>
 <span>Simulations use fictional companies. Screens are simplified teaching versions modelled on the Microsoft 365 admin center and BitTitan MigrationWiz, and are not affiliated with or endorsed by Microsoft or BitTitan.</span>
 </div></footer>
+<script src="assets/search-index.js?v=7"></script>
+<script src="assets/search.js?v=7"></script>
 </body>
 </html>
